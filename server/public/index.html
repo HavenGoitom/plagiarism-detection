@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Code Similarity Review Console</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">CS</div>
+        <div>
+          <h1>Code Similarity Review Console</h1>
+          <p class="subtitle">C++17 DSA Engine + Node.js/Express Human-Review Workflow</p>
+        </div>
+      </div>
+      <div id="engine-status" class="status-pill status-neutral" role="status" aria-live="polite">
+        Checking C++ engine…
+      </div>
+    </header>
+
+    <div class="disclaimer-bar" role="note">
+      <strong>Human review required:</strong>
+      Similarity scores are explainable evidence to flag submission pairs for inspection. They do
+      not automatically determine or declare plagiarism.
+    </div>
+
+    <div class="layout">
+      <aside class="sidebar" aria-label="Assignments">
+        <div class="sidebar-header">
+          <h2>Assignments</h2>
+          <button id="btn-new-assignment" class="btn btn-primary btn-sm" type="button">
+            + New
+          </button>
+        </div>
+        <ul id="assignment-list" class="assignment-list"></ul>
+        <p id="assignment-empty" class="muted small hidden">
+          No assignments yet. Create one to upload C++ submissions.
+        </p>
+      </aside>
+
+      <main class="workspace" id="workspace">
+        <section id="welcome-state" class="card empty-state">
+          <h2>Select or create an assignment</h2>
+          <p class="muted">
+            Upload C++ source files (or load the built-in sample submissions), tune Rabin-Karp and
+            winnowing parameters, and run the standalone C++17 engine to generate explainable
+            similarity evidence for human review.
+          </p>
+          <button id="btn-welcome-create" class="btn btn-primary" type="button">
+            Create First Assignment
+          </button>
+        </section>
+
+        <div id="assignment-view" class="hidden">
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 id="active-title"></h2>
+                <p id="active-desc" class="muted small"></p>
+              </div>
+              <div class="button-row">
+                <button id="btn-load-samples" class="btn btn-secondary" type="button">
+                  Load Sample Set
+                </button>
+                <label class="btn btn-secondary file-label">
+                  Upload C++ Files
+                  <input
+                    id="file-input"
+                    type="file"
+                    multiple
+                    accept=".cpp,.cc,.cxx,.c,.hpp,.hh,.hxx,.h,.ipp,.tpp"
+                    class="visually-hidden"
+                  />
+                </label>
+                <button id="btn-delete-assignment" class="btn btn-ghost-danger" type="button">
+                  Delete
+                </button>
+              </div>
+            </div>
+
+            <div class="subsection-header">
+              <h3>Submissions (<span id="submission-count">0</span>)</h3>
+            </div>
+            <div id="submissions-wrap" class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Filename</th>
+                    <th>Student / Label</th>
+                    <th>Size</th>
+                    <th>SHA-256</th>
+                    <th class="col-actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="submission-list"></tbody>
+              </table>
+            </div>
+            <p id="submission-empty" class="muted small hidden">
+              No submissions uploaded yet. Upload .cpp/.h files or click "Load Sample Set".
+            </p>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2>Run Analysis (C++17 Engine)</h2>
+                <p class="muted small">
+                  Node.js invokes the separate C++ binary with your parameters and persists the
+                  explainable JSON report in SQLite.
+                </p>
+              </div>
+              <div id="engine-warning" class="inline-warning hidden"></div>
+            </div>
+
+            <form id="run-form" class="param-grid">
+              <label class="field">
+                <span>k-gram length (k)</span>
+                <input id="param-k" name="k" type="number" min="3" max="15" value="5" required />
+              </label>
+              <label class="field">
+                <span>Winnowing window</span>
+                <input
+                  id="param-window"
+                  name="window"
+                  type="number"
+                  min="1"
+                  max="20"
+                  value="4"
+                  required
+                />
+              </label>
+              <label class="field">
+                <span>Review threshold (0–1)</span>
+                <input
+                  id="param-threshold"
+                  name="threshold"
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value="0.6"
+                  required
+                />
+              </label>
+              <label class="field">
+                <span>Top K pairs</span>
+                <input
+                  id="param-topk"
+                  name="topK"
+                  type="number"
+                  min="1"
+                  max="100"
+                  value="25"
+                  required
+                />
+              </label>
+              <div class="field field-submit">
+                <button id="btn-run-analysis" class="btn btn-primary" type="submit">
+                  Run Similarity Check
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section id="runs-card" class="card hidden">
+            <div class="card-header">
+              <div>
+                <h2>Analysis Reports</h2>
+                <p id="run-meta" class="muted small"></p>
+              </div>
+              <div class="button-row">
+                <label class="visually-hidden" for="run-select">Select analysis run</label>
+                <select id="run-select" class="select"></select>
+                <a id="btn-export-run" class="btn btn-secondary" href="#" download>
+                  Export JSON
+                </a>
+              </div>
+            </div>
+
+            <div id="run-error" class="alert-error hidden"></div>
+
+            <div id="run-content" class="hidden">
+              <div class="metrics-grid">
+                <div class="metric">
+                  <span class="metric-label">Comparisons</span>
+                  <strong id="metric-comparisons">0</strong>
+                </div>
+                <div class="metric metric-warn">
+                  <span class="metric-label">Flagged for Review</span>
+                  <strong id="metric-flagged">0</strong>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">Connected Clusters</span>
+                  <strong id="metric-clusters">0</strong>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">Max Similarity</span>
+                  <strong id="metric-max">0.00</strong>
+                </div>
+              </div>
+
+              <div id="algo-strip" class="algo-strip"></div>
+
+              <div class="subsection-header">
+                <h3>Connected Submission Clusters (BFS / DFS)</h3>
+              </div>
+              <div id="clusters-list" class="clusters-grid"></div>
+              <p id="clusters-empty" class="muted small hidden">
+                No connected clusters met the review threshold for this run.
+              </p>
+
+              <div class="subsection-header">
+                <h3>Ranked Similarity Pairs (Binary Max-Heap)</h3>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Pair</th>
+                      <th>Weighted Jaccard</th>
+                      <th>Unweighted</th>
+                      <th>Shared FP</th>
+                      <th>Engine Flag</th>
+                      <th>Human Review</th>
+                      <th class="col-actions">Evidence</th>
+                    </tr>
+                  </thead>
+                  <tbody id="matches-list"></tbody>
+                </table>
+              </div>
+              <p id="matches-empty" class="muted small hidden">
+                No pairs shared fingerprints in this run.
+              </p>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <dialog id="dialog-assignment" class="modal">
+      <form id="form-assignment" method="dialog" class="modal-body">
+        <div class="modal-header">
+          <h2>New Assignment</h2>
+          <button type="button" class="btn-close" data-close="dialog-assignment" aria-label="Close">
+            ×
+          </button>
+        </div>
+        <label class="field">
+          <span>Title</span>
+          <input
+            id="assignment-title"
+            name="title"
+            type="text"
+            maxlength="160"
+            placeholder="e.g., CS201 Lab 3 — Sorting Algorithms"
+            required
+          />
+        </label>
+        <label class="field">
+          <span>Description (optional)</span>
+          <textarea
+            id="assignment-desc"
+            name="description"
+            rows="3"
+            maxlength="2000"
+            placeholder="Course section, term, or review notes…"
+          ></textarea>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="dialog-assignment">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary">Create Assignment</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dialog-evidence" class="modal modal-wide">
+      <div class="modal-body">
+        <div class="modal-header">
+          <div>
+            <h2 id="evidence-title">Similarity Evidence</h2>
+            <p id="evidence-subtitle" class="muted small"></p>
+          </div>
+          <button type="button" class="btn-close" data-close="dialog-evidence" aria-label="Close">
+            ×
+          </button>
+        </div>
+
+        <div id="evidence-explanation" class="evidence-callout"></div>
+
+        <div class="subsection-header">
+          <h3>Matched Line Fragments &amp; Winnowed Fingerprints</h3>
+        </div>
+        <div id="evidence-fragments" class="fragments-list"></div>
+
+        <div class="subsection-header">
+          <h3>Full Source Comparison (Original Lines)</h3>
+        </div>
+        <div class="code-compare">
+          <div class="code-pane">
+            <div class="code-pane-header" id="code-left-header">Left</div>
+            <pre class="code-block" id="code-left"></pre>
+          </div>
+          <div class="code-pane">
+            <div class="code-pane-header" id="code-right-header">Right</div>
+            <pre class="code-block" id="code-right"></pre>
+          </div>
+        </div>
+
+        <form id="form-review" class="review-panel">
+          <h3>Record Human Review Decision</h3>
+          <p class="muted small">
+            Only a human reviewer can record follow-up or resolution status. High similarity alone
+            is never a finding of plagiarism.
+          </p>
+          <div class="review-grid">
+            <label class="field">
+              <span>Review Status</span>
+              <select id="review-status" name="status" class="select">
+                <option value="pending_review">Pending Review</option>
+                <option value="needs_followup">Needs Follow-up (Meeting)</option>
+                <option value="cleared">Cleared (No Issue)</option>
+                <option value="escalated">Escalated for Committee Review</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Reviewer Name</span>
+              <input
+                id="review-name"
+                name="reviewerName"
+                type="text"
+                maxlength="120"
+                placeholder="e.g., Prof. Ada Lovelace"
+              />
+            </label>
+          </div>
+          <label class="field">
+            <span>Review Notes</span>
+            <textarea
+              id="review-notes"
+              name="notes"
+              rows="3"
+              maxlength="4000"
+              placeholder="Document reasoning, starter-code overlap, or discussion notes…"
+            ></textarea>
+          </label>
+          <div class="modal-footer">
+            <span id="review-saved-at" class="muted small"></span>
+            <button type="button" class="btn btn-secondary" data-close="dialog-evidence">
+              Close
+            </button>
+            <button type="submit" class="btn btn-primary">Save Review</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
