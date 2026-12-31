@@ -1,0 +1,87 @@
+# ==============================
+# Environment Variables & Secrets
+# ==============================
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# ==============================
+# Node.js (Server)
+# ==============================
+server/node_modules/
+server/npm-debug.log*
+server/yarn-debug.log*
+server/.npm/
+server/.cache/
+
+# ==============================
+# C++ Detection Engine
+# ==============================
+detection-engine/build/
+detection-engine/bin/
+detection-engine/obj/
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.a
+*.lib
+*.pdb
+*.ilk
+
+# ==============================
+# CMake
+# ==============================
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+Makefile.bak
+
+# ==============================
+# Logs
+# ==============================
+*.log
+logs/
+
+# ==============================
+# Operating System Files
+# ==============================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ==============================
+# Editors & IDEs
+# ==============================
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# ==============================
+# Temporary & Cache Files
+# ==============================
+tmp/
+temp/
+.cache/
+*.tmp
+*.bak
+*.old
+
+# ==============================
+# Coverage & Test Reports
+# ==============================
+coverage/
+.nyc_output/
+test-results/
